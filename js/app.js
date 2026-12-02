@@ -10,7 +10,7 @@ document.querySelectorAll('[data-signal]').forEach((button) => {
     state.actual.push(Number(button.dataset.signal));
     $('memory-note').textContent = `Введено: ${state.actual.length}/5`;
     if (state.actual.length === state.expected.length) {
-      if (checkSequence(state.expected, state.actual)) advance();
+      if (checkSequence(state.expected, state.actual)) advance(true);
       else mistake();
     }
   });
@@ -21,7 +21,7 @@ $('reaction').addEventListener('click', () => {
     mistake();
   } else if (state.phase === 'active') {
     const ms = Math.round(performance.now() - state.signalTime);
-    advance();
+    advance(true);
     $('status').textContent += ` · Реакція: ${ms} мс`;
   }
 });

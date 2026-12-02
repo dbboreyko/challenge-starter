@@ -5,6 +5,7 @@ const state = {
   mistakes: 0,
   timer: null,
   pending: new Set(),
+  pendingGeneration: 0,
   deadline: 0,
   phase: 'idle',
   expected: [],
@@ -14,20 +15,22 @@ const state = {
 };
 
 function cancelPending() {
+  state.pendingGeneration += 1;
   state.pending.forEach((id) => clearTimeout(id));
   state.pending.clear();
 }
 
 function later(callback, delay) {
+  const generation = state.pendingGeneration;
   const id = setTimeout(() => {
     state.pending.delete(id);
-    if (isPlaying()) callback();
+    if (generation === state.pendingGeneration && isPlaying()) callback();
   }, delay);
   state.pending.add(id);
 }
 
 function stopTimers() {
-  clearInterval(state.timer);
+  if (state.timer !== null) clearInterval(state.timer);
   state.timer = null;
   cancelPending();
 }
@@ -54,12 +57,20 @@ function finish(status) {
 
 function render() {
   const playing = state.status === 'playing';
-  $('start').disabled = playing;
-  $('duration').disabled = playing;
+  const idle = state.status === 'idle';
+  $('start').disabled = !idle;
+  $('duration').disabled = !idle;
   $('next').disabled = true;
   $('memory').hidden = !playing || state.level !== 1;
   $('logic').hidden = !playing || state.level !== 2;
   $('reaction-panel').hidden = !playing || state.level !== 3;
+  document.querySelectorAll('[data-signal]').forEach((button) => {
+    button.disabled = !playing || state.level !== 1 || state.phase !== 'input';
+  });
+  document.querySelectorAll('#answers button').forEach((button) => {
+    button.disabled = !playing || state.level !== 2 || state.phase !== 'logic';
+  });
+  $('reaction').disabled = !playing || state.level !== 3;
   $('mistakes').textContent = state.mistakes;
 }
 
@@ -78,7 +89,7 @@ function reset() {
 }
 
 function start() {
-  if (state.status === 'playing') return;
+  if (state.status !== 'idle') return;
   reset();
   state.status = 'playing';
   state.deadline = performance.now() + Number($('duration').value) * 1000;
@@ -87,8 +98,10 @@ function start() {
   enterLevel();
 }
 
-function advance() {
-  if (!isPlaying()) return;
+function advance(successful) {
+  if (!successful || !isPlaying()) return;
+  const expectedPhase = { 1: 'input', 2: 'logic', 3: 'active' }[state.level];
+  if (state.phase !== expectedPhase) return;
   cancelPending();
   if (state.level === 3) {
     finish('won');
